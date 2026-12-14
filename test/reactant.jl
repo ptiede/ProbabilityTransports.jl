@@ -153,6 +153,16 @@ _val(x) = Float64(Reactant.to_number(x))
         fb = @compile ((b, x) -> latent_pback!(b, dto, x))(yb, xr)
         @test Array(fb(yb, xr)) ≈ y0 rtol = 1.0f-5
 
+        # 3-dim matching base
+        d3 = PushforwardDistribution(PT.ScaleShift(fill(1.0, 2, 2, 2), 0.5), StdNormal(2, 2, 2))
+        dto3 = transport_to(d3, StdNormal())
+        y3 = randn(MersenneTwister(45), 8)
+        y3r = Reactant.to_rarray(y3)
+        f3 = @compile (y -> latent_pfwd(dto3, y))(y3r)
+        @test Array(f3(y3r)) ≈ latent_pfwd(dto3, y3) rtol = 1.0e-6
+        fl3 = @compile (y -> logpdf_pfwd(dto3, y))(y3r)
+        @test _val(fl3(y3r)) ≈ logpdf_pfwd(dto3, y3) rtol = 1.0e-6
+
         # MvNormal: affine-Cholesky pushforward
         Σ = [2.0 0.5; 0.5 1.0]
         μ2 = [1.0, -1.0]

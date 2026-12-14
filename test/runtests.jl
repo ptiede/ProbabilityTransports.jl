@@ -640,6 +640,37 @@ PT.ChangesOfVariables.with_logabsdet_jacobian(::LogMap, x) = (log.(x), -sum(log,
         @test last(PT.with_logabsdet_jacobian(g, ones(3))) ≈ log(2) + log(3) + log(4)
     end
 
+    @testset "array Std bases with N ≥ 3 dimensions" begin
+        rng = MersenneTwister(17)
+        for dims in ((2, 3, 2), (2, 1, 2, 3))
+            dto = transport_to(StdNormal(dims...), StdNormal())
+            @test dimension(dto) == prod(dims)
+            y = randn(rng, prod(dims))
+            x = latent_pfwd(dto, y)
+            @test x == reshape(y, dims)
+            @test latent_pback(dto, x) ≈ y
+        end
+        y = randn(rng, 12)
+        for B in (StdUniform, StdExponential)
+            dto = transport_to(B(2, 3, 2), StdNormal())
+            flat = transport_to(B(12), StdNormal())
+            x = latent_pfwd(dto, y)
+            @test size(x) == (2, 3, 2)
+            @test vec(x) ≈ latent_pfwd(flat, y)
+            @test latent_pback(dto, x) ≈ y
+            @test logpdf_pfwd(dto, y) ≈ logpdf_pfwd(flat, y)
+        end
+        d = PushforwardDistribution(PT.ScaleShift(fill(1.0, 2, 3, 2), 0.3), StdNormal(2, 3, 2))
+        for S in (StdNormal(), StdUniform())
+            dto = transport_to(d, S)
+            @test dimension(dto) == 12
+            ys = rand(rng, dto)
+            @test size(latent_pfwd(dto, ys)) == (2, 3, 2)
+            @test isapprox(fd_fwd(dto, d, ys), logpdf_pfwd(dto, ys); atol = 1.0e-5)
+            @test latent_pback(dto, latent_pfwd(dto, ys)) ≈ ys
+        end
+    end
+
     @testset "array-parameter StdTDist / StdInverseGamma" begin
         # Regression: the array-parameter path was unconstructible — the field type was set
         # from `eltype(param)` instead of `typeof(param)`, so a vector param failed to

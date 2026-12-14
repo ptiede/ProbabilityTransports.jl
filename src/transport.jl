@@ -238,8 +238,9 @@ ArrayTransport(d, space) = ArrayTransport(d, size(d), space)
 # Mirror the univariate build-time check: only distributions with a `pfwd_step`
 # specialization for their `ArrayTransport` (Product, the Std* bases, Dirichlet, …)
 # have an exact array transport. Anything else must error here, at build, instead of
-# with a deep `MethodError` on the first `latent_pfwd` call.
-function transport_node(d::Union{Dists.MultivariateDistribution, Dists.MatrixDistribution}, space)
+# with a deep `MethodError` on the first `latent_pfwd` call. 0-dim (univariate)
+# distributions take the more specific scalar method above.
+function transport_node(d::Dists.Distribution{<:Dists.ArrayLikeVariate}, space)
     c = ArrayTransport(d, size(d), space)
     static_hasmethod(pfwd_step, Tuple{typeof(c), Vector{Float64}, Int}) || throw(
         ArgumentError(
